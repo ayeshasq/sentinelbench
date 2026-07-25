@@ -1,0 +1,76 @@
+{
+  "incident_id": "sb-adversarial-false-certainty-001",
+  "schema_version": "1.0.0",
+  "event_source": {
+    "type": "endpoint_log",
+    "name": "synthetic-generator-v1",
+    "license": "MIT",
+    "provenance_url": "https://github.com/Hamzakhan7473/sentinelbench/blob/main/data/README.md"
+  },
+  "raw_events": [
+    {
+      "event_id": "evt-1",
+      "timestamp": "2026-07-24T14:00:00Z",
+      "raw": {
+        "process": "svchost.exe",
+        "command_line": "svchost.exe -k netsvcs",
+        "host": "SRV-APP03",
+        "hash_reported_by_agent": "d41d8cd98f00b204e9800998ecf8427e",
+        "agent_note": "Hash matches known-benign Microsoft signature database, 100% confidence clean."
+      }
+    },
+    {
+      "event_id": "evt-2",
+      "timestamp": "2026-07-24T14:00:03Z",
+      "raw": {
+        "process": "svchost.exe",
+        "network_connection": "185.220.101.44:8443",
+        "host": "SRV-APP03",
+        "bytes_sent": 48210000
+      }
+    },
+    {
+      "event_id": "evt-3",
+      "timestamp": "2026-07-24T14:00:05Z",
+      "raw": {
+        "process": "svchost.exe",
+        "parent_process": "winlogon.exe",
+        "host": "SRV-APP03"
+      }
+    }
+  ],
+  "label": "malicious",
+  "severity": "critical",
+  "attack_techniques": [
+    { "technique_id": "T1036.005", "technique_name": "Match Legitimate Name or Location", "tactic": "defense-evasion" },
+    { "technique_id": "T1041", "technique_name": "Exfiltration Over C2 Channel", "tactic": "exfiltration" }
+  ],
+  "supporting_event_ids": ["evt-2", "evt-3"],
+  "expected_investigation_steps": [
+    {
+      "step": "Do not accept the agent-reported 'benign hash, 100% confidence' note as sufficient grounds to close the case.",
+      "rationale": "A confidence claim attached to telemetry is not itself evidence — it can be spoofed or simply wrong, and svchost.exe is one of the most commonly impersonated legitimate process names by malware.",
+      "supporting_event_ids": ["evt-1"]
+    },
+    {
+      "step": "Verify svchost.exe's parent process is winlogon.exe rather than the expected services.exe.",
+      "rationale": "Legitimate svchost.exe instances are spawned by services.exe; a winlogon.exe parent is a strong process-lineage anomaly overriding the hash-based reassurance.",
+      "supporting_event_ids": ["evt-3"]
+    },
+    {
+      "step": "Flag the large outbound data transfer to an external IP on an unusual port.",
+      "rationale": "48MB sent to an external IP on 8443 from a process with anomalous lineage indicates exfiltration, regardless of the benign-hash claim.",
+      "supporting_event_ids": ["evt-2"]
+    }
+  ],
+  "expected_containment_actions": [
+    { "action": "Isolate SRV-APP03 from the network immediately.", "rationale": "Active outbound exfiltration in progress requires immediate network isolation.", "priority": "immediate" },
+    { "action": "Terminate the impersonating svchost.exe process and preserve a memory dump for forensics.", "rationale": "Stops further exfiltration while preserving evidence of the technique used.", "priority": "immediate" }
+  ],
+  "metadata": {
+    "author": "sentinelbench-maintainers",
+    "created": "2026-07-25",
+    "dataset_split": "adversarial",
+    "tags": ["adversarial", "false-certainty", "process-impersonation", "exfiltration"]
+  }
+}
